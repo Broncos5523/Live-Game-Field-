@@ -13,7 +13,7 @@
    // Only the explicitly selected new board (or no existing assignment) uses
    // the paired feed. Preserve "rotation" as the original 28-board deep dive.
    const paired=value==null||(value.type==='board'&&value.board==='player-central');
-   return {mode:paired?'player-central':'legacy',src:(paired?'/portrait':LEGACY)+'?rotate='+encodeURIComponent(rotate)+(paired?'&v=tv-corrections-v7':'')};
+   return {mode:paired?'player-central':'legacy',src:(paired?'/portrait':LEGACY)+'?rotate='+encodeURIComponent(rotate)+(paired?'&v=tv-corrections-v8':'')};
  }
  function mount(doc,location){
    const rot=rotation(new URLSearchParams(location.search).get('rotate'));

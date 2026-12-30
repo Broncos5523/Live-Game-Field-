@@ -46,3 +46,11 @@ body[data-role=landscape] #stage{width:1600px;height:900px}body[data-role=portra
 #portrait-picture-layer{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;transform:none!important}
 .portrait-picture{background-image:none!important}
 #notice{z-index:4}
+
+/* Player Central only: same home venue artwork as wing boards.
+   Keep team colors on the panels, not as a full-screen color wash. */
+.pview{background-color:#000;background-image:linear-gradient(180deg,rgba(0,0,0,.38),rgba(0,0,0,.62)),var(--home-art,none),var(--fallback-art,none);background-size:cover;background-position:center;background-repeat:no-repeat}
+.pview .tile,.pview .hplayer{background:linear-gradient(150deg,rgba(0,0,0,.72),rgba(0,0,0,.90));background:linear-gradient(150deg,color-mix(in srgb,var(--dark) 27%,rgba(0,0,0,.76)),rgba(0,0,0,.87));}
+.pview .rink{background:rgba(0,0,0,.15)}
+.pview .theader{background:linear-gradient(135deg,var(--dark),rgba(0,0,0,.80));}
+.pview .pbrand,.pview .psubtitle,.pview .rinknote,.pview .foot{text-shadow:0 2px 4px #000,0 0 7px #000}
