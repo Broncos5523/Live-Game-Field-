@@ -24,3 +24,23 @@ The existing rotation prioritization is reused, with pregame selection as a fall
 ## Remaining validation before release
 
 Not a live installation. The existing landscape rotation URL and portrait assignment must be connected to this shared feed without breaking existing scenes; validate local gateway routing and HTTPS/mixed-content constraints, controller lock, rotation handoff, and physical-device performance. The approved 28-page deep-dive remains available. Current NHL lineups must be validated against a live feed; missing or incomplete data is explicitly labeled, never treated as confirmed personnel. MLB/WNBA live states and CFB live personnel need current-season validation. Final visual comparison against locked mockups and all sport-specific states is required before publishing.
+
+## Local routing and controller handoff (second staging step)
+
+The existing landscape route path `/rotation-preview/index.html` and portrait paths `/tv32-portrait-map.html` and `/staging/tv3.html` are supported on the dedicated local service. The route **origin** changes to the LAN service: the previous HTTPS GitHub Pages and Cloudflare URLs cannot reliably embed an unencrypted LAN data feed due to mixed-content/private-network restrictions. They remain intact for rollback. Do not silently redirect public routes. A one-time controlled launch to the two correct TVs is needed; subsequent normal refreshes use the local URLs. The main TV and unrelated boards remain untouched.
+
+The portrait router subscribes read-only to the existing `screens/third` assignment using the established client module, copied verbatim from the user's controller repository. The new command is `{type:"board",board:"player-central",updatedAt:<timestamp>}`. The separately staged controller branch adds that choice; `type:"rotation"` still means the original 28-board Deep Dive. Other assignments, including GTA map, wrestling, upcoming/live boards and Broncos Legends, are delegated to the existing HTTPS TV3 receiver. The portrait iframe is replaced only when switching paired/legacy modes; connection loss holds the last receiver. On return, the paired feed immediately resumes the current landscape game. Nothing writes Firebase from the new service. Deployed rules and local-origin anonymous authentication are not yet verified; no rules change is included.
+
+The producer starts only when a paired receiver connects or polls and suspends after 90 seconds without demand. Its data path does not call Cloudflare; the existing legacy boards remain available only when selected. This avoids adding continuous Worker requests.
+
+### Install preparation (explicit release approval required)
+
+The isolated installer expects the checked-out release, original public Firebase client module, and a private LAN host. Check-only mode is nonmutating. It validates required files, executes portable tests, refuses any existing dedicated service or occupied port, copies only runtime files and existing venue/branding artwork, and installs a separate Termux runit service `man-cave-player-central` on port 8795. It leaves the existing gateway, Harmony, credentials, controller rules, and TV routing untouched. It prints the two local receiver URLs only after the new service health check succeeds. On startup failure it stops/removes only its own link and retains the failed isolated files for diagnosis. A real Termux installation and device routing still require verification.
+
+```sh
+node paired-preview/install-local.cjs --source . --firebase-module /path/to/public/firebase.js --host <LAN-IPv4> --check
+```
+
+Without `--check` the installer creates the dedicated service. Do not run that until approved. When releasing, use a single pinned archive and the pinned public Firebase module, then install and confirm health before routing either TV.
+
+Tests: 24 model/transport/routing/installer checks passed locally (including the seven archived leagues). A real Chromium test using captured CBB game snapshots and **mocked controller/legacy external receiver** verified both local aliases, 90-degree portrait rotation, GTA handoff, original Deep Dive route, disconnected hold, return to the same live snapshot, final state, and refresh resynchronization. The five controller command cases passed separately; no real Firebase writes, local network TV launch, existing legacy service availability, or user hardware tests were performed.
