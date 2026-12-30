@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const stage=document.querySelector('#stage'),viewport=document.querySelector('#viewport'),notice=document.querySelector('#notice'),role=document.body.dataset.role,REVISION='tv-corrections-v4',sessionId=Math.random().toString(36).slice(2)+Date.now().toString(36);
+const stage=document.querySelector('#stage'),viewport=document.querySelector('#viewport'),notice=document.querySelector('#notice'),role=document.body.dataset.role,REVISION='tv-corrections-v5',sessionId=Math.random().toString(36).slice(2)+Date.now().toString(36);
 const sportName={NFL:'NFL FOOTBALL',NBA:'NBA BASKETBALL',NHL:'NHL HOCKEY',MLB:'MLB BASEBALL',WNBA:'WNBA BASKETBALL',CFB:'NCAA FOOTBALL',CBB:'NCAA MEN’S BASKETBALL'};
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const text=v=>esc(v===null||v===undefined||v===''?'—':v);
@@ -8,26 +8,48 @@ const safeColor=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:fallback;
 const remoteImage=v=>/^https:\/\/(a\.espncdn\.com|assets\.nhle\.com|img\.mlbstatic\.com)\//i.test(v||'');
 const pictureUrl=v=>remoteImage(v)?'/api/picture?url='+encodeURIComponent(v):v;
 const pic=(v,cls='',key='')=>v?(role==='portrait'?'<div '+(key?'data-key="'+esc(key)+'" ':'')+'class="portrait-picture '+cls+'" data-original="'+esc(v)+'" aria-hidden="true"></div>':'<img '+(key?'data-key="'+esc(key)+'" ':'')+'class="'+cls+'" src="'+esc(pictureUrl(v))+'" data-original="'+esc(v)+'" alt="" decoding="async">'):'<div class="placeholder">—</div>';
-// Android TV WebViews on a physically rotated display sometimes clip
-// replaced-element image layers. Paint verified pictures as CSS backgrounds
-// on ordinary divs, rather than rotating individual img compositor layers.
-const bgState=new WeakMap();
+// Render player/brand images onto a single unrotated physical-viewport canvas.
+// HTML text and card geometry remain exactly as before. Image rotation is
+// baked into the Canvas 2D drawing commands, not an Android composited CSS
+// rotation layer. No asynchronous image element is mounted inside #stage.
+const bgState=new WeakMap();let pictureCanvas=null,pictureCtx=null,pictureFrame=0;
+function requestPicturePaint(){if(role!=='portrait'||pictureFrame)return;pictureFrame=requestAnimationFrame(()=>{pictureFrame=0;drawPortraitPictures()})}
+function drawPortraitPictures(){
+ if(role!=='portrait')return;
+ if(!pictureCanvas){pictureCanvas=document.createElement('canvas');pictureCanvas.id='portrait-picture-layer';pictureCanvas.setAttribute('aria-hidden','true');viewport.append(pictureCanvas);pictureCtx=pictureCanvas.getContext('2d',{alpha:true,willReadFrequently:true})}
+ if(!pictureCtx)return;
+ const vp=viewport.getBoundingClientRect(),w=Math.round(vp.width),h=Math.round(vp.height);if(w<1||h<1)return;
+ if(pictureCanvas.width!==w||pictureCanvas.height!==h){pictureCanvas.width=w;pictureCanvas.height=h}
+ const ctx=pictureCtx;ctx.clearRect(0,0,w,h);const deg=parseInt(stage.style.getPropertyValue('--rotate'),10)||0,angle=deg*Math.PI/180;
+ for(const el of stage.querySelectorAll('.portrait-picture')){
+   const rec=bgState.get(el);if(rec)rec.painted=false;if(rec?.state!=='loaded'||!rec.image?.naturalWidth)continue;
+   const b=el.getBoundingClientRect();if(b.width<1||b.height<1)continue;
+   const x=b.left-vp.left,y=b.top-vp.top,rotated=Math.abs(deg)===90,nw=rotated?b.height:b.width,nh=rotated?b.width:b.height;
+   const area=el.closest('.tile,.hplayer,.matchside,.pside,.theader');const ab=area?.getBoundingClientRect()||b;
+   let left=Math.max(0,ab.left-vp.left),top=Math.max(0,ab.top-vp.top),right=Math.min(w,ab.right-vp.left),bottom=Math.min(h,ab.bottom-vp.top);
+   if(el.classList.contains('photo')||el.classList.contains('water')){const info=area?.querySelector('.mtext')?.getBoundingClientRect();if(info){if(deg<0)right=Math.min(right,info.left-vp.left);else if(deg>0)left=Math.max(left,info.right-vp.left);else bottom=Math.min(bottom,info.top-vp.top)}}
+   if(right<=left||bottom<=top)continue;
+   const img=rec.image,factor=Math.min(nw/img.naturalWidth,nh/img.naturalHeight),dw=img.naturalWidth*factor,dh=img.naturalHeight*factor;
+   const bottomAligned=!!el.closest('.tile,.hplayer'),dy=bottomAligned?nh/2-dh:-dh/2;
+   try{ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();ctx.translate(x+b.width/2,y+b.height/2);ctx.rotate(angle);ctx.globalAlpha=el.classList.contains('water') ? .15 : 1;ctx.drawImage(img,-dw/2,dy,dw,dh);rec.painted=true;ctx.restore();}catch{try{ctx.restore()}catch{}}
+ }
+}
 function paintPortraitPictures(){
  if(role!=='portrait')return;
  for(const el of stage.querySelectorAll('.portrait-picture')){
   const origin=el.dataset.original;if(!origin)continue;
   const old=bgState.get(el);if(old?.origin===origin)continue;
-  const record={origin,state:'loading'};bgState.set(el,record);el.removeAttribute('data-photo-ready');el.style.backgroundImage='none';
+  const record={origin,state:'loading',image:null};bgState.set(el,record);el.removeAttribute('data-photo-ready');el.style.backgroundImage='none';
   function load(url,fallback,tryAgain){
    const loader=new Image();
-   loader.onload=()=>{if(!el.isConnected||bgState.get(el)!==record)return;record.state='loaded';el.style.backgroundImage='url('+JSON.stringify(url)+')';el.dataset.photoReady='true';queueReceipt()};
-   loader.onerror=()=>{if(!el.isConnected||bgState.get(el)!==record)return;if(!fallback&&remoteImage(origin)){load(origin,true,tryAgain);return}record.state='missing';el.dataset.photoReady='false';queueReceipt();if(tryAgain)setTimeout(()=>{if(el.isConnected&&bgState.get(el)===record&&record.state==='missing'){record.state='loading';load(pictureUrl(origin),false,false)}},30000)};
+   loader.onload=()=>{if(!el.isConnected||bgState.get(el)!==record)return;record.state='loaded';record.image=loader;el.dataset.photoReady='true';requestPicturePaint();queueReceipt()};
+   loader.onerror=()=>{if(!el.isConnected||bgState.get(el)!==record)return;if(!fallback&&remoteImage(origin)){load(origin,true,tryAgain);return}record.state='missing';el.dataset.photoReady='false';requestPicturePaint();queueReceipt();if(tryAgain)setTimeout(()=>{if(el.isConnected&&bgState.get(el)===record&&record.state==='missing'){record.state='loading';load(pictureUrl(origin),false,false)}},30000)};
    loader.src=url;
   }
   load(pictureUrl(origin),false,true)
  }
+ requestPicturePaint();
 }
-
 const errors=new WeakMap();
 document.addEventListener('load',e=>{if(e.target.tagName==='IMG'){e.target.style.visibility='';errors.delete(e.target);queueReceipt()}},true);
 document.addEventListener('error',e=>{const img=e.target;if(img.tagName!=='IMG')return;const origin=img.dataset.original;if(!origin)return;const count=errors.get(img)||0;errors.set(img,count+1);if(remoteImage(origin)&&count===0){img.src=origin;return;}img.style.visibility='hidden';if(remoteImage(origin)&&count===1)setTimeout(()=>{if(img.isConnected&&img.dataset.original===origin&&errors.get(img)===2){errors.set(img,0);img.style.visibility='';img.src=pictureUrl(origin)+'&retry='+Date.now()}},30000)},true);
@@ -125,13 +147,13 @@ function connect(){calibrate();connectStream();setInterval(()=>{if(!document.hid
 let reportTimer=null;function queueReceipt(){clearTimeout(reportTimer);reportTimer=setTimeout(reportReceipt,700)}
 function reportReceipt(){
  if(!latest)return;const b=stage.getBoundingClientRect(),images=[...stage.querySelectorAll(role==='portrait'?'.tile>.portrait-picture,.hplayer>.portrait-picture,.matchside>.portrait-picture.photo':'.lead>img,.evbody>img')];const round=n=>Math.round(n||0);
- const receipt={session:sessionId,role,revision:REVISION,eventId:latest.eventId,seq:latest.seq,visible:!document.hidden,paintedAt:round(paintedAt),releaseAt:round(latest.releaseAt),viewport:[round(viewport.clientWidth),round(viewport.clientHeight)],stage:[round(b.x),round(b.y),round(b.width),round(b.height)],headshots:[images.filter(i=>role==='portrait'?i.dataset.photoReady==='true':i.complete&&i.naturalWidth>0&&getComputedStyle(i).visibility!=='hidden').length,images.length]};
+ const receipt={session:sessionId,role,revision:REVISION,eventId:latest.eventId,seq:latest.seq,visible:!document.hidden,paintedAt:round(paintedAt),releaseAt:round(latest.releaseAt),viewport:[round(viewport.clientWidth),round(viewport.clientHeight)],stage:[round(b.x),round(b.y),round(b.width),round(b.height)],headshots:[images.filter(i=>role==='portrait'?bgState.get(i)?.painted===true:i.complete&&i.naturalWidth>0&&getComputedStyle(i).visibility!=='hidden').length,images.length]};
  fetch('/api/receipt?data='+encodeURIComponent(JSON.stringify(receipt)),{cache:'no-store',keepalive:true}).catch(()=>{});
 }
 // Older Android WebViews can resolve percentage height against the explicit
 // zero-height flex basis rather than the final tile height. Use native pixel
 // heights measured from the laid-out card, never the scaled/rotated rectangle.
-function sizeTiles(){if(role!=='portrait')return;for(const tile of stage.querySelectorAll('.tile,.hplayer')){const img=[...tile.children].find(x=>x.classList.contains('portrait-picture'));if(!img)continue;const height=Math.max(1,tile.clientHeight-2)+'px';if(img.style.height!==height)img.style.height=height;}}
+function sizeTiles(){if(role!=='portrait')return;for(const tile of stage.querySelectorAll('.tile,.hplayer')){const img=[...tile.children].find(x=>x.classList.contains('portrait-picture'));if(!img)continue;const height=Math.max(1,tile.clientHeight-2)+'px';if(img.style.height!==height)img.style.height=height;}requestPicturePaint()}
 function fit(){
  const root=document.documentElement,visual=window.visualViewport,dimension=(...values)=>Math.min(...values.filter(n=>Number.isFinite(n)&&n>0));
  const w=dimension(root.clientWidth,visual?.width,innerWidth),h=dimension(root.clientHeight,visual?.height,innerHeight);if(!Number.isFinite(w)||!Number.isFinite(h))return;
@@ -144,5 +166,5 @@ function fit(){
  stage.style.left=w/2+'px';stage.style.top=h/2+'px';stage.style.setProperty('--scale',scale);stage.style.setProperty('--rotate',rotate+'deg');if(role==='portrait')requestAnimationFrame(sizeTiles);
 }
 window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);window.visualViewport?.addEventListener('scroll',fit);window.addEventListener('pageshow',fit);window.addEventListener('pagehide',disconnect);fit();connect();setInterval(showStatus,3000);
-window.pairDiagnostics=()=>({eventId:latest?.eventId,seq:latest?.seq,phase:latest?.phase,sport:latest?.sport,role,revision:REVISION,releaseAt:latest?.releaseAt,paintedAt,clockCalibrated:serverOffset!==null});
+window.pairDiagnostics=()=>({eventId:latest?.eventId,seq:latest?.seq,phase:latest?.phase,sport:latest?.sport,role,revision:REVISION,imageLayer:role==='portrait'?'canvas':'html',releaseAt:latest?.releaseAt,paintedAt,clockCalibrated:serverOffset!==null});
 })();

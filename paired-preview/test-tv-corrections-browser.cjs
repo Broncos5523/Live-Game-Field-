@@ -19,7 +19,7 @@ const make=(sport,summary)=>{const s=snapshot({sport,summary,footballSelector:se
  await sync(service.current);
  for(const p of pages){const bounds=await p.locator('#stage').boundingBox();assert.ok(bounds.x>=10&&bounds.y>=10&&bounds.x+bounds.width<=1270&&bounds.y+bounds.height<=710,JSON.stringify(bounds));}
  assert.equal(await pages[1].locator('#stage').evaluate(n=>n.style.getPropertyValue('--rotate')),'-90deg');
- await pages[1].waitForFunction(()=>{const list=[...document.querySelectorAll('.tile>.portrait-picture')];return list.length>=10&&list.every(p=>p.dataset.photoReady==='true'&&getComputedStyle(p).backgroundImage!=='none')},{},{timeout:25000});
+ await pages[1].waitForFunction(()=>{const list=[...document.querySelectorAll('.tile>.portrait-picture')];return list.length>=10&&list.every(p=>p.dataset.photoReady==='true')},{},{timeout:25000});
  const loaded=await pages[1].locator('.tile>.portrait-picture').count();console.log('portrait verified loaded game headshots',loaded);
  assert.deepEqual(await pages[0].locator('.chart').first().locator('.fill').evaluateAll(es=>es.map(e=>getComputedStyle(e).backgroundColor)),['rgb(6, 20, 64)','rgb(0, 51, 160)']);
  const ticker=await pages[0].locator('#persistent-ticker').elementHandle(),strip=pages[0].locator('#persistent-ticker-strip');

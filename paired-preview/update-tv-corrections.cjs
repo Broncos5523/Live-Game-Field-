@@ -3,7 +3,7 @@
 // Harmony, upper gateway, Firebase, device mappings, or the existing board URLs.
 const fs=require('node:fs'),path=require('node:path'),{spawnSync}=require('node:child_process');
 const FILES=['server.cjs','producer.cjs','picture-cache.cjs','receiver.js','pair.css','index.html','portrait.html','portrait-router.html','portrait-router.js'];
-const REV='tv-corrections-v4';
+const REV='tv-corrections-v5';
 const getArg=(args,k)=>{const i=args.indexOf(k);return i>=0?args[i+1]:null};
 function validHost(h){return /^192\.168\.(?:\d{1,3})\.(?:\d{1,3})$/.test(h||'')&&require('node:net').isIP(h)===4}
 function checkSource(source){for(const f of FILES){const p=path.join(source,f);if(!fs.statSync(p).isFile())throw Error('Missing update file: '+f);if(/\.(cjs|js)$/.test(f)){const r=spawnSync(process.execPath,['--check',p],{stdio:'inherit'});if(r.status!==0)throw Error('Syntax check failed: '+f)}}if(!fs.readFileSync(path.join(source,'server.cjs'),'utf8').includes(REV))throw Error('Wrong update revision')}
