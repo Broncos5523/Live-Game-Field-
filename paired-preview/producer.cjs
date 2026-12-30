@@ -58,7 +58,7 @@ function makeProducer({fetchJson=defaultFetch,now=Date.now,onSnapshot=()=>{},onS
   let rs={};if(['NFL','CFB'].includes(sp)&&c.status?.type?.state==='in'){for(const team of c.competitors){const tid=String(team.team.id);rs[tid]=await fetchRoster(sp,tid,t)}}
   const snap=snapshot({sport:sp,summary,event:g.event||event,observedAt:t,rosters:rs,footballSelector:selectFootball,previousPossession:same?lastSnapshot?.possession:null});
   const ticker=policy.liveRotation(store.games(),t).length?policy.liveRotation(store.games(),t):policy.finalRotation(store.games(),t);
-  snap.ticker=ticker.slice(0,24).map(g=>({sport:g.sport,away:g.event.competitions[0].competitors.find(c=>c.homeAway==='away')?.team?.abbreviation,home:g.event.competitions[0].competitors.find(c=>c.homeAway==='home')?.team?.abbreviation,awayScore:g.awayScore,homeScore:g.homeScore,status:g.event.status?.type?.shortDetail||g.status}));
+  snap.ticker=ticker.slice(0,24).map(g=>{const a=g.event.competitions[0].competitors.find(c=>c.homeAway==='away')?.team||{},h=g.event.competitions[0].competitors.find(c=>c.homeAway==='home')?.team||{};return {sport:g.sport,away:a.abbreviation,awayLogo:a.logo||a.logos?.[0]?.href||null,home:h.abbreviation,homeLogo:h.logo||h.logos?.[0]?.href||null,awayScore:g.awayScore,homeScore:g.homeScore,status:g.event.status?.type?.shortDetail||g.status}});
   active={...g,mode:g.mode||snap.phase,deadline:g.deadline||t+30000};lastSummary=t;lastSnapshot=snap;onSnapshot(snap);
  }
  async function tick(){if(busy||closed)return;busy=true;try{const t=now();if(!manual&&t-lastDiscovery>=discoveryMs){lastDiscovery=t;await updateRanks(t);await discover(t)}

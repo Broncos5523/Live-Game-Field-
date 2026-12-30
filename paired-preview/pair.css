@@ -27,3 +27,8 @@ body[data-role=landscape] #stage{width:1600px;height:900px}body[data-role=portra
 .tile>img{object-fit:contain;object-position:center bottom}
 
 .charts .barline b,.charts .ring b{color:#fff}.evbody h1{line-height:1.12;margin:4px 0 0;overflow-wrap:anywhere}.evbody small{display:block}
+
+.ticker-match{display:inline-flex;align-items:center;gap:12px;padding:0 20px 0 10px}.ticker-team{display:inline-flex;align-items:center;gap:6px}.ticker-team img{width:26px;height:26px;object-fit:contain;flex:none}.ticker-match small{font-size:15px;color:#afc6d9}.ticker-league{font-weight:800;letter-spacing:.7px}
+
+/* Explicit portrait headshot sizing is adjusted after flex layout. */
+.tile>img{height:225px;max-height:none;object-fit:contain;object-position:center bottom}.lineups.football .tile>img{height:178px}.lineups.recaps .tile>img{height:170px}

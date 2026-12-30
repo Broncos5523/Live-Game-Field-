@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const stage=document.querySelector('#stage'),notice=document.querySelector('#notice'),role=document.body.dataset.role;
+const stage=document.querySelector('#stage'),viewport=document.querySelector('#viewport'),notice=document.querySelector('#notice'),role=document.body.dataset.role,REVISION='tv-corrections-v3',sessionId=Math.random().toString(36).slice(2)+Date.now().toString(36);
 const sportName={NFL:'NFL FOOTBALL',NBA:'NBA BASKETBALL',NHL:'NHL HOCKEY',MLB:'MLB BASEBALL',WNBA:'WNBA BASKETBALL',CFB:'NCAA FOOTBALL',CBB:'NCAA MEN’S BASKETBALL'};
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const text=v=>esc(v===null||v===undefined||v===''?'—':v);
@@ -9,7 +9,7 @@ const remoteImage=v=>/^https:\/\/(a\.espncdn\.com|assets\.nhle\.com|img\.mlbstat
 const pictureUrl=v=>remoteImage(v)?'/api/picture?url='+encodeURIComponent(v):v;
 const pic=(v,cls='',key='')=>v?'<img '+(key?'data-key="'+esc(key)+'" ':'')+'class="'+cls+'" src="'+esc(pictureUrl(v))+'" data-original="'+esc(v)+'" alt="" decoding="async">':'<div class="placeholder">—</div>';
 const errors=new WeakMap();
-document.addEventListener('load',e=>{if(e.target.tagName==='IMG'){e.target.style.visibility='';errors.delete(e.target)}},true);
+document.addEventListener('load',e=>{if(e.target.tagName==='IMG'){e.target.style.visibility='';errors.delete(e.target);queueReceipt()}},true);
 document.addEventListener('error',e=>{const img=e.target;if(img.tagName!=='IMG')return;const origin=img.dataset.original;if(!origin)return;const count=errors.get(img)||0;errors.set(img,count+1);if(remoteImage(origin)&&count===0){img.src=origin;return;}img.style.visibility='hidden';if(remoteImage(origin)&&count===1)setTimeout(()=>{if(img.isConnected&&img.dataset.original===origin&&errors.get(img)===2){errors.set(img,0);img.style.visibility='';img.src=pictureUrl(origin)+'&retry='+Date.now()}},30000)},true);
 
 const sty=t=>'--neon:'+safeColor(t.accent,'#c5dbf1')+';--dark:'+safeColor(t.color,'#15253d')+';--accent:'+safeColor(t.accent,'#c5dbf1')+';--t:'+safeColor(t.color,'#15253d');
@@ -32,13 +32,15 @@ const TICKER_SPEED=42,TICKER_FRAME=1000/30;
 function updateTicker(s){
  const root=document.getElementById('persistent-ticker'),strip=document.getElementById('persistent-ticker-strip');
  if(!root||!strip)return;
- const entries=(s.ticker||[]).slice(0,24),raw=entries.length?entries:[{away:s.team[0].short,home:s.team[1].short,awayScore:s.team[0].score,homeScore:s.team[1].score,status:state(s),sport:s.sport}];
+ const entries=(s.ticker||[]).slice(0,24),raw=entries.length?entries:[{away:s.team[0].short,awayLogo:s.team[0].logo,home:s.team[1].short,homeLogo:s.team[1].logo,awayScore:s.team[0].score,homeScore:s.team[1].score,status:state(s),sport:s.sport}];
  const sig=JSON.stringify(raw);if(sig===tickerSignature&&root===tickerRoot)return;
  const oldDistance=tickerCycle>40?((performance.now()-tickerStartedAt)*TICKER_SPEED/1000)%tickerCycle:0;
  tickerSignature=sig;tickerRoot=root;tickerStrip=strip;
  const fragment=document.createDocumentFragment(),repeat=Math.max(1,Math.ceil(5/raw.length));
  for(let pass=0;pass<2;pass++){const group=document.createElement('div');group.className='ticker-group';
-  for(let r=0;r<repeat;r++)for(const item of raw){const el=document.createElement('span');el.className='ticker-match';el.textContent=(item.sport?item.sport+'  ·  ':'')+(item.away||'—')+' '+(item.awayScore??'—')+'    '+(item.home||'—')+' '+(item.homeScore??'—')+'  ·  '+(item.status||'');group.append(el)}
+  for(let r=0;r<repeat;r++)for(const item of raw){const el=document.createElement('span');el.className='ticker-match';const league=document.createElement('small');league.className='ticker-league';league.textContent=item.sport||'';el.append(league);
+   for(const side of ['away','home']){const team=document.createElement('span');team.className='ticker-team';const image=item[side+'Logo'];if(remoteImage(image)){const img=document.createElement('img');img.dataset.original=image;img.src=pictureUrl(image);img.alt='';img.decoding='async';team.append(img)}const value=document.createElement('b');value.textContent=(item[side]||'—')+' '+(item[side+'Score']??'—');team.append(value);el.append(team)}
+   const status=document.createElement('small');status.textContent=item.status||'';el.append(status);group.append(el)}
   fragment.append(group);
  }
  strip.replaceChildren(fragment);
@@ -65,7 +67,7 @@ function patch(old,next){if(old?.id==='persistent-ticker'&&next?.id==='persisten
  while(old.childNodes.length>desired.length)old.lastChild.remove();
 }
 let latest=null,lastReceived=0,stream=null,streamHealthy=false,pendingSnapshot=null,releaseTimer=null,serverOffset=null,clockBusy=false,pollBusy=false,paintedAt=null;
-function receive(s){if(!s||s.schema!==1||!s.eventId||!Array.isArray(s.team)||s.team.length!==2||!s.views)return;if(latest&&latest.epoch===s.epoch&&s.seq<=latest.seq)return;latest=s;lastReceived=Date.now();const template=document.createElement('template');template.innerHTML=role==='portrait'?portrait(s):landscape(s);const next=template.content.firstElementChild;if(!stage.firstElementChild||stage.firstElementChild.getAttribute('data-key')!==next.getAttribute('data-key'))stage.replaceChildren(next);else patch(stage.firstElementChild,next);paintedAt=serverOffset===null?Date.now():performance.now()+serverOffset;stage.dataset.eventId=s.eventId;stage.dataset.seq=s.seq;stage.dataset.phase=s.phase;document.documentElement.dataset.sport=s.sport;if(role==='landscape')updateTicker(s);showStatus()}
+function receive(s){if(!s||s.schema!==1||!s.eventId||!Array.isArray(s.team)||s.team.length!==2||!s.views)return;if(latest&&latest.epoch===s.epoch&&s.seq<=latest.seq)return;latest=s;lastReceived=Date.now();const template=document.createElement('template');template.innerHTML=role==='portrait'?portrait(s):landscape(s);const next=template.content.firstElementChild;if(!stage.firstElementChild||stage.firstElementChild.getAttribute('data-key')!==next.getAttribute('data-key'))stage.replaceChildren(next);else patch(stage.firstElementChild,next);paintedAt=serverOffset===null?Date.now():performance.now()+serverOffset;stage.dataset.eventId=s.eventId;stage.dataset.seq=s.seq;stage.dataset.phase=s.phase;document.documentElement.dataset.sport=s.sport;if(role==='landscape')updateTicker(s);else requestAnimationFrame(sizeTiles);showStatus();queueReceipt()}
 function showStatus(){if(!latest)return;const max=latest.phase==='live'?40000:120000;const serverNow=serverOffset===null?Date.now():performance.now()+serverOffset;const stale=serverNow-latest.observedAt>max||Date.now()-lastReceived>max;if(stale){notice.hidden=false;notice.textContent='FEED DELAYED · HOLDING LAST VERIFIED SNAPSHOT'}else notice.hidden=true}
 function schedule(){
  if(!pendingSnapshot)return;
@@ -82,22 +84,34 @@ async function calibrate(){
 const prefetches=new Map();
 function prefetch(s){const urls=new Set();const add=p=>{if(remoteImage(p?.image))urls.add(p.image)};for(const t of s.team||[])if(remoteImage(t.logo))urls.add(t.logo);for(const v of s.views||[]){add(v.feature);for(const p of v.cards||[])add(p);for(const p of v.penalties||[])add(p)}add(s.lastPlay?.actor);for(const v of urls){if(prefetches.has(v))continue;prefetches.set(v,Date.now());const img=new Image();img.src=pictureUrl(v);img.onerror=()=>prefetches.delete(v)}while(prefetches.size>80)prefetches.delete(prefetches.keys().next().value)}
 function offer(s){
+ if(s?.revision&&s.revision!==REVISION&&/^tv-corrections-v\d+$/.test(s.revision)){const target=new URL(location.href);if(target.searchParams.get('rev')!==s.revision){target.searchParams.set('rev',s.revision);location.replace(target.href);return;}}
  if(!s||s.schema!==1||!s.eventId||!Array.isArray(s.team)||s.team.length!==2||!s.views)return;
  const newest=pendingSnapshot||latest;if(newest&&newest.epoch===s.epoch&&newest.seq>=s.seq)return;
  pendingSnapshot=s;prefetch(s);schedule();
 }
-async function poll(){if(pollBusy)return;pollBusy=true;try{const res=await fetch('/api/snapshot',{cache:'no-store'});if(res.ok)offer(await res.json())}catch{}finally{pollBusy=false;}showStatus()}
-function connect(){
- calibrate();setInterval(calibrate,60000);
- if('EventSource'in window){
-   stream=new EventSource('/api/stream?role='+encodeURIComponent(role));
+async function poll(){if(pollBusy||document.hidden)return;pollBusy=true;try{const res=await fetch('/api/snapshot',{cache:'no-store'});if(res.ok)offer(await res.json())}catch{}finally{pollBusy=false;}showStatus()}
+function connectStream(){
+ if(stream||document.hidden)return;
+ if('EventSource'in window){stream=new EventSource('/api/stream?role='+encodeURIComponent(role)+'&rev='+encodeURIComponent(REVISION)+'&session='+encodeURIComponent(sessionId));
    stream.addEventListener('snapshot',ev=>{streamHealthy=true;try{offer(JSON.parse(ev.data))}catch{}});
    stream.onerror=()=>{streamHealthy=false;poll();if(latest){notice.hidden=false;notice.textContent='RECONNECTING · LAST VERIFIED SNAPSHOT'}};
  }else poll();
- // Poll only during a stream outage or on a browser without EventSource.
- // This is a local cached snapshot, never an independent provider fetch.
- setInterval(()=>{if(!streamHealthy)poll()},1500);
 }
+function disconnect(){stream?.close();stream=null;streamHealthy=false;}
+function connect(){calibrate();connectStream();setInterval(()=>{if(!document.hidden)calibrate()},60000);setInterval(()=>{if(!document.hidden&&!streamHealthy)poll()},1500);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){disconnect();reportReceipt()}else{calibrate();connectStream();poll();fit();reportReceipt()}});
+ setInterval(reportReceipt,15000);
+}
+let reportTimer=null;function queueReceipt(){clearTimeout(reportTimer);reportTimer=setTimeout(reportReceipt,700)}
+function reportReceipt(){
+ if(!latest)return;const b=stage.getBoundingClientRect(),images=[...stage.querySelectorAll(role==='portrait'?'.tile>img,.hplayer>img,.matchside>img.photo':'.lead>img,.evbody>img')];const round=n=>Math.round(n||0);
+ const receipt={session:sessionId,role,revision:REVISION,eventId:latest.eventId,seq:latest.seq,visible:!document.hidden,paintedAt:round(paintedAt),releaseAt:round(latest.releaseAt),viewport:[round(viewport.clientWidth),round(viewport.clientHeight)],stage:[round(b.x),round(b.y),round(b.width),round(b.height)],headshots:[images.filter(i=>i.complete&&i.naturalWidth>0&&getComputedStyle(i).visibility!=='hidden').length,images.length]};
+ fetch('/api/receipt?data='+encodeURIComponent(JSON.stringify(receipt)),{cache:'no-store',keepalive:true}).catch(()=>{});
+}
+// Older Android WebViews can resolve percentage height against the explicit
+// zero-height flex basis rather than the final tile height. Use native pixel
+// heights measured from the laid-out card, never the scaled/rotated rectangle.
+function sizeTiles(){if(role!=='portrait')return;for(const tile of stage.querySelectorAll('.tile')){const img=[...tile.children].find(x=>x.tagName==='IMG');if(!img)continue;const height=Math.max(1,tile.clientHeight-2)+'px';if(img.style.height!==height)img.style.height=height;}}
 function fit(){
  const root=document.documentElement,visual=window.visualViewport,dimension=(...values)=>Math.min(...values.filter(n=>Number.isFinite(n)&&n>0));
  const w=dimension(root.clientWidth,visual?.width,innerWidth),h=dimension(root.clientHeight,visual?.height,innerHeight);if(!Number.isFinite(w)||!Number.isFinite(h))return;
@@ -105,9 +119,10 @@ function fit(){
  const nativeW=p?900:1600,nativeH=p?1600:900;
  // Visible viewport, not Android's potentially inflated innerWidth; modest
  // safe-area margin prevents physical TV overscan from clipping the headers.
- const ratio=p ? .92 : .94,scale=Math.min(w/(rotate?nativeH:nativeW),h/(rotate?nativeW:nativeH))*ratio;
- stage.style.left=w/2+'px';stage.style.top=h/2+'px';stage.style.setProperty('--scale',scale);stage.style.setProperty('--rotate',rotate+'deg');
+ const ratio=p ? .88 : .94,scale=Math.min(w/(rotate?nativeH:nativeW),h/(rotate?nativeW:nativeH))*ratio;
+ viewport.style.position='absolute';viewport.style.inset='auto';viewport.style.left=(visual?.offsetLeft||0)+'px';viewport.style.top=(visual?.offsetTop||0)+'px';viewport.style.width=w+'px';viewport.style.height=h+'px';
+ stage.style.left=w/2+'px';stage.style.top=h/2+'px';stage.style.setProperty('--scale',scale);stage.style.setProperty('--rotate',rotate+'deg');if(role==='portrait')requestAnimationFrame(sizeTiles);
 }
-window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);window.addEventListener('pageshow',fit);window.addEventListener('pagehide',()=>stream?.close());fit();connect();setInterval(showStatus,3000);
-window.pairDiagnostics=()=>({eventId:latest?.eventId,seq:latest?.seq,phase:latest?.phase,sport:latest?.sport,role,releaseAt:latest?.releaseAt,paintedAt,clockCalibrated:serverOffset!==null});
+window.addEventListener('resize',fit);window.visualViewport?.addEventListener('resize',fit);window.visualViewport?.addEventListener('scroll',fit);window.addEventListener('pageshow',fit);window.addEventListener('pagehide',disconnect);fit();connect();setInterval(showStatus,3000);
+window.pairDiagnostics=()=>({eventId:latest?.eventId,seq:latest?.seq,phase:latest?.phase,sport:latest?.sport,role,revision:REVISION,releaseAt:latest?.releaseAt,paintedAt,clockCalibrated:serverOffset!==null});
 })();
