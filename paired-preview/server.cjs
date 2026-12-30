@@ -3,7 +3,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {makeProducer}=require('./producer.cjs');
 const {snapshot}=require('./model.cjs');
 const {createPictureCache}=require('./picture-cache.cjs');
-const REVISION='tv-corrections-v5';
+const REVISION='tv-corrections-v6';
 const ROOT=path.resolve(__dirname,'..'),PUBLIC=path.join(ROOT,'landscape-preview-v1','assets');
 function createService({host='127.0.0.1',port=8795,live=false,game=null,fixture=null,cacheFile=null,firebaseFile=null,fetchJson,imageFetch,now=Date.now,idleMs=90000,heartbeatMs=15000,releaseLeadMs=2500}={}){
  const pictures=createPictureCache({fetcher:imageFetch||globalThis.fetch,now});
@@ -21,7 +21,7 @@ function createService({host='127.0.0.1',port=8795,live=false,game=null,fixture=
   if(!raw||raw.length>1800)return false;let r;try{r=JSON.parse(raw)}catch{return false}
   const array=(v,n)=>Array.isArray(v)&&v.length===n&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<=20000);
   if(!/^[a-z0-9]{8,40}$/i.test(r.session||'')||!['portrait','landscape'].includes(r.role)||r.revision!==REVISION||!/^\d{1,20}$/.test(r.eventId||'')||!Number.isSafeInteger(r.seq)||r.seq<1||typeof r.visible!=='boolean'||!array(r.viewport,2)||!array(r.stage,4)||!array(r.headshots,2))return false;
-  receipts.delete(r.session);receipts.set(r.session,{role:r.role,revision:r.revision,eventId:r.eventId,seq:r.seq,visible:r.visible,viewport:r.viewport,stage:r.stage,headshots:r.headshots,paintedAt:Number.isFinite(r.paintedAt)?r.paintedAt:null,releaseAt:Number.isFinite(r.releaseAt)?r.releaseAt:null,seenAt:now()});while(receipts.size>12)receipts.delete(receipts.keys().next().value);return true
+  receipts.delete(r.session);receipts.set(r.session,{role:r.role,revision:r.revision,eventId:r.eventId,seq:r.seq,visible:r.visible,viewport:r.viewport,stage:r.stage,headshots:r.headshots,imageStates:Array.isArray(r.imageStates)&&r.imageStates.length===3&&r.imageStates.every(x=>Number.isInteger(x)&&x>=0)?r.imageStates:null,paintedAt:Number.isFinite(r.paintedAt)?r.paintedAt:null,releaseAt:Number.isFinite(r.releaseAt)?r.releaseAt:null,seenAt:now()});while(receipts.size>12)receipts.delete(receipts.keys().next().value);return true
  }
  function health(){for(const [key,r] of receipts)if(now()-r.seenAt>90000)receipts.delete(key);return {revision:REVISION,ready:!!current,epoch,seq,ageMs:current?Math.max(0,now()-current.observedAt):null,note,producerRequests:producer?.counts||{},producerRunning,receivers:clients.size,receiverRoles:[...clients.values()].map(c=>c.role),receiverVersions:[...clients.values()].map(c=>({role:c.role,revision:c.revision})),reportedReceivers:[...receipts.values()],eventId:current?.eventId||null,sport:current?.sport||null,phase:current?.phase||null,releaseAt:current?.releaseAt||null,pictureCache:pictures.stats()}}
  if(cacheFile){try{const s=JSON.parse(fs.readFileSync(cacheFile));if(s.schema===1&&s.eventId&&s.team?.length===2){current={...s,revision:REVISION,epoch,seq:++seq};pictures.register(current);note='Cached snapshot · waiting for feed'}}catch{}}

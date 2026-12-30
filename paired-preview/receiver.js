@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const stage=document.querySelector('#stage'),viewport=document.querySelector('#viewport'),notice=document.querySelector('#notice'),role=document.body.dataset.role,REVISION='tv-corrections-v5',sessionId=Math.random().toString(36).slice(2)+Date.now().toString(36);
+const stage=document.querySelector('#stage'),viewport=document.querySelector('#viewport'),notice=document.querySelector('#notice'),role=document.body.dataset.role,REVISION='tv-corrections-v6',sessionId=Math.random().toString(36).slice(2)+Date.now().toString(36);
 const sportName={NFL:'NFL FOOTBALL',NBA:'NBA BASKETBALL',NHL:'NHL HOCKEY',MLB:'MLB BASEBALL',WNBA:'WNBA BASKETBALL',CFB:'NCAA FOOTBALL',CBB:'NCAA MEN’S BASKETBALL'};
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const text=v=>esc(v===null||v===undefined||v===''?'—':v);
@@ -23,10 +23,27 @@ function drawPortraitPictures(){
  const ctx=pictureCtx;ctx.clearRect(0,0,w,h);const deg=parseInt(stage.style.getPropertyValue('--rotate'),10)||0,angle=deg*Math.PI/180;
  for(const el of stage.querySelectorAll('.portrait-picture')){
    const rec=bgState.get(el);if(rec)rec.painted=false;if(rec?.state!=='loaded'||!rec.image?.naturalWidth)continue;
-   const b=el.getBoundingClientRect();if(b.width<1||b.height<1)continue;
-   const x=b.left-vp.left,y=b.top-vp.top,rotated=Math.abs(deg)===90,nw=rotated?b.height:b.width,nh=rotated?b.width:b.height;
-   const area=el.closest('.tile,.hplayer,.matchside,.pside,.theader');const ab=area?.getBoundingClientRect()||b;
+   const card=el.closest('.tile,.hplayer'),area=el.closest('.tile,.hplayer,.matchside,.pside,.theader');
+   const ab=area?.getBoundingClientRect()||el.getBoundingClientRect();
+   const rotated=Math.abs(deg)===90;
+   let b=el.getBoundingClientRect();
+   // Older TV WebViews report collapsed bounds for a child inside a
+   // zero-basis flex card after rotation. Derive its reserved photo slot
+   // from the actual card and its visible text column, not the child.
+   if(card){
+     const content=card.querySelector('.tc,.hc')?.getBoundingClientRect();
+     const scale=parseFloat(stage.style.getPropertyValue('--scale'))||1;
+     const pad=2*scale,slot=card.classList.contains('hplayer')?(rotated?ab.height:ab.width)*.43:173*scale;
+     let l=ab.left+pad,t=ab.top+pad,r=ab.right-pad,bt=ab.bottom-pad;
+     if(deg<0){t=Math.max(t,bt-slot);if(content&&content.bottom<bt-pad)t=Math.max(t,content.bottom);}
+     else if(deg>0){bt=Math.min(bt,t+slot);if(content&&content.top>t+pad)bt=Math.min(bt,content.top);}
+     else{r=Math.min(r,l+slot);if(content&&content.left>l+pad)r=Math.min(r,content.left);}
+     b={left:l,top:t,width:r-l,height:bt-t};
+   }
+   if(b.width<1||b.height<1){rec.slotMissing=true;continue;}rec.slotMissing=false;
+   const x=b.left-vp.left,y=b.top-vp.top,nw=rotated?b.height:b.width,nh=rotated?b.width:b.height;
    let left=Math.max(0,ab.left-vp.left),top=Math.max(0,ab.top-vp.top),right=Math.min(w,ab.right-vp.left),bottom=Math.min(h,ab.bottom-vp.top);
+   if(card){left=Math.max(left,x);top=Math.max(top,y);right=Math.min(right,x+b.width);bottom=Math.min(bottom,y+b.height);}
    if(el.classList.contains('photo')||el.classList.contains('water')){const info=area?.querySelector('.mtext')?.getBoundingClientRect();if(info){if(deg<0)right=Math.min(right,info.left-vp.left);else if(deg>0)left=Math.max(left,info.right-vp.left);else bottom=Math.min(bottom,info.top-vp.top)}}
    if(right<=left||bottom<=top)continue;
    const img=rec.image,factor=Math.min(nw/img.naturalWidth,nh/img.naturalHeight),dw=img.naturalWidth*factor,dh=img.naturalHeight*factor;
@@ -140,20 +157,20 @@ function connectStream(){
  }else poll();
 }
 function disconnect(){stream?.close();stream=null;streamHealthy=false;}
-function connect(){calibrate();connectStream();setInterval(()=>{if(!document.hidden)calibrate()},60000);setInterval(()=>{if(!document.hidden&&!streamHealthy)poll()},1500);
+function connect(){calibrate();connectStream();setInterval(()=>{if(!document.hidden)calibrate()},60000);setInterval(()=>{if(!document.hidden)poll()},2500);
  document.addEventListener('visibilitychange',()=>{if(document.hidden){disconnect();reportReceipt()}else{calibrate();connectStream();poll();fit();reportReceipt()}});
  setInterval(reportReceipt,15000);
 }
 let reportTimer=null;function queueReceipt(){clearTimeout(reportTimer);reportTimer=setTimeout(reportReceipt,700)}
 function reportReceipt(){
  if(!latest)return;const b=stage.getBoundingClientRect(),images=[...stage.querySelectorAll(role==='portrait'?'.tile>.portrait-picture,.hplayer>.portrait-picture,.matchside>.portrait-picture.photo':'.lead>img,.evbody>img')];const round=n=>Math.round(n||0);
- const receipt={session:sessionId,role,revision:REVISION,eventId:latest.eventId,seq:latest.seq,visible:!document.hidden,paintedAt:round(paintedAt),releaseAt:round(latest.releaseAt),viewport:[round(viewport.clientWidth),round(viewport.clientHeight)],stage:[round(b.x),round(b.y),round(b.width),round(b.height)],headshots:[images.filter(i=>role==='portrait'?bgState.get(i)?.painted===true:i.complete&&i.naturalWidth>0&&getComputedStyle(i).visibility!=='hidden').length,images.length]};
+ const receipt={session:sessionId,role,revision:REVISION,eventId:latest.eventId,seq:latest.seq,visible:!document.hidden,paintedAt:round(paintedAt),releaseAt:round(latest.releaseAt),viewport:[round(viewport.clientWidth),round(viewport.clientHeight)],stage:[round(b.x),round(b.y),round(b.width),round(b.height)],imageStates:role==='portrait'?[images.filter(i=>bgState.get(i)?.state==='loaded').length,images.filter(i=>bgState.get(i)?.state==='missing').length,images.filter(i=>bgState.get(i)?.slotMissing).length]:null,headshots:[images.filter(i=>role==='portrait'?bgState.get(i)?.painted===true:i.complete&&i.naturalWidth>0&&getComputedStyle(i).visibility!=='hidden').length,images.length]};
  fetch('/api/receipt?data='+encodeURIComponent(JSON.stringify(receipt)),{cache:'no-store',keepalive:true}).catch(()=>{});
 }
 // Older Android WebViews can resolve percentage height against the explicit
 // zero-height flex basis rather than the final tile height. Use native pixel
 // heights measured from the laid-out card, never the scaled/rotated rectangle.
-function sizeTiles(){if(role!=='portrait')return;for(const tile of stage.querySelectorAll('.tile,.hplayer')){const img=[...tile.children].find(x=>x.classList.contains('portrait-picture'));if(!img)continue;const height=Math.max(1,tile.clientHeight-2)+'px';if(img.style.height!==height)img.style.height=height;}requestPicturePaint()}
+function sizeTiles(){if(role!=='portrait')return;for(const tile of stage.querySelectorAll('.tile,.hplayer')){const img=[...tile.children].find(x=>x.classList.contains('portrait-picture'));if(!img)continue;if(img.style.height)img.style.removeProperty('height');}requestPicturePaint()}
 function fit(){
  const root=document.documentElement,visual=window.visualViewport,dimension=(...values)=>Math.min(...values.filter(n=>Number.isFinite(n)&&n>0));
  const w=dimension(root.clientWidth,visual?.width,innerWidth),h=dimension(root.clientHeight,visual?.height,innerHeight);if(!Number.isFinite(w)||!Number.isFinite(h))return;
@@ -161,7 +178,7 @@ function fit(){
  const nativeW=p?900:1600,nativeH=p?1600:900;
  // Visible viewport, not Android's potentially inflated innerWidth; modest
  // safe-area margin prevents physical TV overscan from clipping the headers.
- const ratio=p ? .88 : .94,scale=Math.min(w/(rotate?nativeH:nativeW),h/(rotate?nativeW:nativeH))*ratio;
+ const ratio=p ? .99 : .98,scale=Math.min(w/(rotate?nativeH:nativeW),h/(rotate?nativeW:nativeH))*ratio;
  viewport.style.position='absolute';viewport.style.inset='auto';viewport.style.left=(visual?.offsetLeft||0)+'px';viewport.style.top=(visual?.offsetTop||0)+'px';viewport.style.width=w+'px';viewport.style.height=h+'px';
  stage.style.left=w/2+'px';stage.style.top=h/2+'px';stage.style.setProperty('--scale',scale);stage.style.setProperty('--rotate',rotate+'deg');if(role==='portrait')requestAnimationFrame(sizeTiles);
 }

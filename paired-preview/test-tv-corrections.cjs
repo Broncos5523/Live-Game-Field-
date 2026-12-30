@@ -20,7 +20,7 @@ test('local server supplies a single shared release timestamp, clock and read-on
  assert.equal((await fetch(b+'/api/picture?url='+encodeURIComponent('https://a.espncdn.com/private.png'))).status,404);
  assert.equal((await fetch(b+'/api/clock')).status,200);assert.equal((await (await fetch(b+'/api/clock')).json()).serverNow,1000);
  assert.equal((await fetch(b+'/api/picture',{method:'POST'})).status,405);
- const report={session:'testsession1',role:'portrait',revision:'tv-corrections-v5',eventId:'1',seq:1,visible:true,viewport:[1280,720],stage:[10,10,1200,680],headshots:[10,10],paintedAt:3500,releaseAt:3500};assert.equal((await fetch(b+'/api/receipt?data='+encodeURIComponent(JSON.stringify(report)))).status,204);assert.equal((await (await fetch(b+'/api/health')).json()).reportedReceivers[0].headshots[0],10);assert.equal((await fetch(b+'/api/receipt?data=bad')).status,400);
+ const report={session:'testsession1',role:'portrait',revision:'tv-corrections-v6',eventId:'1',seq:1,visible:true,viewport:[1280,720],stage:[10,10,1200,680],headshots:[10,10],paintedAt:3500,releaseAt:3500};assert.equal((await fetch(b+'/api/receipt?data='+encodeURIComponent(JSON.stringify(report)))).status,204);assert.equal((await (await fetch(b+'/api/health')).json()).reportedReceivers[0].headshots[0],10);assert.equal((await fetch(b+'/api/receipt?data=bad')).status,400);
  now=5000;const v=service.publish({...fixture(),eventId:'2'});assert.equal(v.releaseAt,7500);assert.equal((await (await fetch(b+'/api/snapshot')).json()).releaseAt,7500);
  }finally{await service.close()}
 });

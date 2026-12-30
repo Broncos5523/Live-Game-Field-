@@ -2,12 +2,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {route,LEGACY,mount}=require('./portrait-router.js'),{createService}=require('./server.cjs');
 test('new board and empty assignment use local shared feed, current rotation and all scenes remain legacy',()=>{
- assert.deepEqual(route({type:'board',board:'player-central'},'ccw'),{mode:'player-central',src:'/portrait?rotate=ccw&v=tv-corrections-v5'});
- assert.equal(route(null,'none').src,'/portrait?rotate=none&v=tv-corrections-v5');
+ assert.deepEqual(route({type:'board',board:'player-central'},'ccw'),{mode:'player-central',src:'/portrait?rotate=ccw&v=tv-corrections-v6'});
+ assert.equal(route(null,'none').src,'/portrait?rotate=none&v=tv-corrections-v6');
  for(const value of [{type:'rotation'},{type:'board',board:'rotation'},{type:'board',board:'page2_nhl'},{type:'gta-map',map:'leonida'},{type:'wrestling'},{type:'upcoming'},{type:'live'},{type:'broncos-legends',view:'custom',legends:['example']},{type:'future-unknown'}]){
  assert.equal(route(value,'cw').src,LEGACY+'?rotate=cw');
  }
- assert.equal(route({type:'board',board:'player-central'},'https://bad').src,'/portrait?rotate=ccw&v=tv-corrections-v5');
+ assert.equal(route({type:'board',board:'player-central'},'https://bad').src,'/portrait?rotate=ccw&v=tv-corrections-v6');
 });
 test('legacy assignment changes keep the legacy receiver mounted; reconnect holds last mode; paired returns to one iframe',()=>{
  const status={hidden:false},notice={hidden:true},nodes=[];
@@ -19,7 +19,7 @@ test('legacy assignment changes keep the legacy receiver mounted; reconnect hold
  router.disconnected();assert.equal(nodes[0],p);assert.equal(notice.hidden,false);
  router.receive({type:'gta-map',map:'leonida'});assert.equal(nodes.length,1);const old=nodes[0];assert.equal(old.src,LEGACY+'?rotate=ccw');
  router.receive({type:'board',board:'rotation'});assert.equal(nodes[0],old);
- router.receive({type:'board',board:'player-central'});assert.equal(nodes.length,1);assert.notEqual(nodes[0],old);assert.equal(nodes[0].src,'/portrait?rotate=ccw&v=tv-corrections-v5');
+ router.receive({type:'board',board:'player-central'});assert.equal(nodes.length,1);assert.notEqual(nodes[0],old);assert.equal(nodes[0].src,'/portrait?rotate=ccw&v=tv-corrections-v6');
 });
 test('same-origin route aliases, read-only transport and SDK file allowlist',async()=>{
  const service=createService({port:0});const addr=await service.listen(),base='http://127.0.0.1:'+addr.port;
