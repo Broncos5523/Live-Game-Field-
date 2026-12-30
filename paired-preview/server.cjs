@@ -3,7 +3,7 @@ const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),
 const {makeProducer}=require('./producer.cjs');
 const {snapshot}=require('./model.cjs');
 const {createPictureCache}=require('./picture-cache.cjs');
-const REVISION='tv-corrections-v6';
+const REVISION='tv-corrections-v7';
 const ROOT=path.resolve(__dirname,'..'),PUBLIC=path.join(ROOT,'landscape-preview-v1','assets');
 function createService({host='127.0.0.1',port=8795,live=false,game=null,fixture=null,cacheFile=null,firebaseFile=null,fetchJson,imageFetch,now=Date.now,idleMs=90000,heartbeatMs=15000,releaseLeadMs=2500}={}){
  const pictures=createPictureCache({fetcher:imageFetch||globalThis.fetch,now});
