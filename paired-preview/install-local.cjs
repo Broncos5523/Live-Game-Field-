@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),net=require('node:net');
 const {spawnSync}=require('node:child_process');
 const SERVICE='man-cave-player-central';
-const REQUIRED=['paired-preview/server.cjs','paired-preview/producer.cjs','paired-preview/model.cjs','paired-preview/football-selector.cjs','paired-preview/football-personnel-nfl-engine.js','paired-preview/football-personnel.js','paired-preview/index.html','paired-preview/portrait.html','paired-preview/receiver.js','paired-preview/pair.css','paired-preview/portrait-router.html','paired-preview/portrait-router.js','paired-preview/portrait-controller.mjs','rotation/approved-policy.js','rotation/engine.js'];
+const REQUIRED=['paired-preview/server.cjs','paired-preview/picture-cache.cjs','paired-preview/producer.cjs','paired-preview/model.cjs','paired-preview/football-selector.cjs','paired-preview/football-personnel-nfl-engine.js','paired-preview/football-personnel.js','paired-preview/index.html','paired-preview/portrait.html','paired-preview/receiver.js','paired-preview/pair.css','paired-preview/portrait-router.html','paired-preview/portrait-router.js','paired-preview/portrait-controller.mjs','rotation/approved-policy.js','rotation/engine.js'];
 const quote=v=>"'"+String(v).replace(/'/g,"'\\''")+"'";
 function privateHost(value){return /^192\.168\.\d{1,3}\.\d{1,3}$/.test(value||'')&&net.isIP(value)===4}
 function runScript({root,host,node=process.execPath,port=8795}){

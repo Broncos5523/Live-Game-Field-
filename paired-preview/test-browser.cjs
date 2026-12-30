@@ -9,7 +9,7 @@ const src=p=>snapshot({sport:'CBB',summary:JSON.parse(fs.readFileSync(path.join(
 (async()=>{
  const c=(await import(require.resolve('@sparticuz/chromium',{paths:[process.env.CHROMIUM_MODULE_DIR||__dirname]}))).default;
  const browser=await chromium.launch({executablePath:await c.executablePath(),args:c.args});
- const service=createService({port:0,fixture:src('pre')});const addr=await service.listen(),base='http://127.0.0.1:'+addr.port;
+ const service=createService({port:0,fixture:src('pre'),imageFetch:async url=>{if(!map[url])throw Error('Missing cached asset');return new Response(fs.readFileSync(map[url]),{headers:{'Content-Type':'image/png'}})}});const addr=await service.listen(),base='http://127.0.0.1:'+addr.port;
  try{
   const contexts=await Promise.all([browser.newContext({viewport:{width:1600,height:900}}),browser.newContext({viewport:{width:900,height:1600}})]);
   let unexpected=0;const pages=[];

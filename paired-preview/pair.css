@@ -14,3 +14,16 @@ body[data-role=landscape] #stage{width:1600px;height:900px}body[data-role=portra
 #notice{position:absolute;z-index:9;bottom:3px;left:15px;right:15px;text-align:center;font-size:15px;color:#fff3c2;background:#432600df;border-radius:5px;padding:4px;pointer-events:none}#notice[hidden]{display:none}.waiting{width:100%;height:100%;display:grid;place-content:center;text-align:center;font-size:35px;color:#c2d5e9}.waiting b{font-size:42px;color:#fff;margin-bottom:12px}
 .eventhead b{overflow-wrap:anywhere}.evbody h1{font-size:clamp(28px,3.1vw,53px);overflow-wrap:anywhere}.rank{font-size:15px;color:white}
 .barline{grid-template-columns:58px minmax(0,1fr) 75px;gap:7px;min-width:0}.barline.comp{grid-template-columns:51px minmax(0,1fr) 52px;gap:6px}.barline b{font-size:27px;white-space:nowrap}.barline.comp b{font-size:22px}.ring b{max-width:92px;font-size:27px;white-space:nowrap}
+
+/* Physical TV safe framing, stable ticker, primary-team chart identity. */
+.ticker{overflow:hidden;height:42px;flex:none;margin-top:10px;gap:12px;padding:0 14px;font-size:19px}
+.ticker-brand{width:84px;height:30px;flex:none;object-fit:contain}
+.ticker-window{overflow:hidden;flex:1;min-width:0;contain:paint}
+.ticker-strip{display:inline-flex;align-items:center;gap:0;width:max-content;min-width:max-content;will-change:transform;backface-visibility:hidden;animation:none!important}
+.ticker-group{display:inline-flex;align-items:center;flex:none;white-space:nowrap}
+.ticker-match{display:inline-block;flex:none;padding:0 22px 0 10px;border-right:1px solid #ffffff44;white-space:nowrap}
+.charts .barline .fill{background:var(--t);box-shadow:inset 0 0 0 1px #ffffff90;border:1px solid #ffffff55}
+.charts .ring .dial{background:conic-gradient(var(--t) var(--percent),#1e3244 0);outline:1px solid #ffffff70;box-shadow:none}
+.tile>img{object-fit:contain;object-position:center bottom}
+
+.charts .barline b,.charts .ring b{color:#fff}.evbody h1{line-height:1.12;margin:4px 0 0;overflow-wrap:anywhere}.evbody small{display:block}

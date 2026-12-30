@@ -13,7 +13,7 @@ const source=(name)=>snapshot({sport:'CBB',summary:JSON.parse(fs.readFileSync(pa
  let browser,service;
  try{
  let launch={executablePath:process.env.CHROMIUM_PATH||'/usr/bin/chromium',headless:true,args:['--no-sandbox']};if(process.env.CHROMIUM_MODULE_DIR){const c=(await import(require.resolve('@sparticuz/chromium',{paths:[process.env.CHROMIUM_MODULE_DIR]}))).default;launch={executablePath:await c.executablePath(),args:c.args}}browser=await chromium.launch(launch);
- service=createService({port:0,fixture:source('pre'),firebaseFile:fixture});const address=await service.listen(),base='http://127.0.0.1:'+address.port;
+ service=createService({port:0,fixture:source('pre'),firebaseFile:fixture,imageFetch:async()=>new Response(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jq3sAAAAASUVORK5CYII=','base64'),{headers:{'Content-Type':'image/png'}})});const address=await service.listen(),base='http://127.0.0.1:'+address.port;
  const ctx1=await browser.newContext({viewport:{width:1600,height:900}}),ctx2=await browser.newContext({viewport:{width:1600,height:900}});
  let legacyLoads=0;const errors=[];
  for(const c of [ctx1,ctx2])await c.route('https://**/*',async r=>{
