@@ -30,7 +30,7 @@ async function main(args){
  const source=path.resolve(get('--source')||path.join(__dirname,'..')),firebase=get('--firebase-module'),host=get('--host');
  if(!firebase||!privateHost(host))throw Error('Required: --firebase-module <existing public client file> --host <private IPv4>');
  validateSource(source,firebase);
- const tests=['test.cjs','test-routing.cjs'].map(n=>path.join(source,'paired-preview',n));
+ const tests=['test.cjs','test-routing.cjs','test-install.cjs'].map(n=>path.join(source,'paired-preview',n));
  exec(process.execPath,['--test',...tests]);
  if(args.includes('--check')){console.log('Source and portable checks passed; no installation or TV changes.');return}
  if(!process.env.PREFIX||!process.env.HOME)throw Error('Existing Termux environment required');

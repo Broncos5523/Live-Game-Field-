@@ -23,7 +23,7 @@ The existing rotation prioritization is reused, with pregame selection as a fall
 
 ## Remaining validation before release
 
-Not a live installation. The existing landscape rotation URL and portrait assignment must be connected to this shared feed without breaking existing scenes; validate local gateway routing and HTTPS/mixed-content constraints, controller lock, rotation handoff, and physical-device performance. The approved 28-page deep-dive remains available. Current NHL lineups must be validated against a live feed; missing or incomplete data is explicitly labeled, never treated as confirmed personnel. MLB/WNBA live states and CFB live personnel need current-season validation. Final visual comparison against locked mockups and all sport-specific states is required before publishing.
+Not a live installation. The existing landscape rotation URL and portrait assignment must be connected to this shared feed without breaking existing scenes; validate local gateway routing and HTTPS/mixed-content constraints, controller lock, rotation handoff, and physical-device performance. The approved 28-page deep-dive remains available. Current NHL lineups must be validated against a live feed; missing or incomplete data is explicitly labeled, never treated as confirmed personnel. MLB/WNBA live states and CFB live personnel beyond the initial verified-contributor smoke test need current-season validation. Final visual comparison against locked mockups and all sport-specific states is required before publishing.
 
 ## Local routing and controller handoff (second staging step)
 
@@ -44,3 +44,5 @@ node paired-preview/install-local.cjs --source . --firebase-module /path/to/publ
 Without `--check` the installer creates the dedicated service. Do not run that until approved. When releasing, use a single pinned archive and the pinned public Firebase module, then install and confirm health before routing either TV.
 
 Tests: 24 model/transport/routing/installer checks passed locally (including the seven archived leagues). A real Chromium test using captured CBB game snapshots and **mocked controller/legacy external receiver** verified both local aliases, 90-degree portrait rotation, GTA handoff, original Deep Dive route, disconnected hold, return to the same live snapshot, final state, and refresh resynchronization. The five controller command cases passed separately; no real Firebase writes, local network TV launch, existing legacy service availability, or user hardware tests were performed.
+
+Live producer smoke test, Dec 30 2026: automatic rotation selected actual Penn State–Kentucky (CFB ESPN 401874428), 7–7 with reported clock 0:46. One selected summary, no per-screen upstream calls; the offense/defense contributor selector returned five and six actual players respectively and explicitly did not claim confirmed on-field personnel. This is a live source check, not proof of physical TV routing.
