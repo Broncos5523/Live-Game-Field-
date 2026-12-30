@@ -19,14 +19,14 @@ const make=(sport,summary)=>{const s=snapshot({sport,summary,footballSelector:se
  await sync(service.current);
  for(const p of pages){const bounds=await p.locator('#stage').boundingBox();assert.ok(bounds.x>=10&&bounds.y>=10&&bounds.x+bounds.width<=1270&&bounds.y+bounds.height<=710,JSON.stringify(bounds));}
  assert.equal(await pages[1].locator('#stage').evaluate(n=>n.style.getPropertyValue('--rotate')),'-90deg');
- await pages[1].waitForFunction(()=>{const list=[...document.querySelectorAll('.tile>img')];return list.length>=10&&list.every(p=>p.complete&&p.naturalWidth>0&&getComputedStyle(p).visibility==='visible')},{},{timeout:25000});
- const loaded=await pages[1].locator('.tile>img').count();console.log('portrait verified loaded game headshots',loaded);
+ await pages[1].waitForFunction(()=>{const list=[...document.querySelectorAll('.tile>.portrait-picture')];return list.length>=10&&list.every(p=>p.dataset.photoReady==='true'&&getComputedStyle(p).backgroundImage!=='none')},{},{timeout:25000});
+ const loaded=await pages[1].locator('.tile>.portrait-picture').count();console.log('portrait verified loaded game headshots',loaded);
  assert.deepEqual(await pages[0].locator('.chart').first().locator('.fill').evaluateAll(es=>es.map(e=>getComputedStyle(e).backgroundColor)),['rgb(6, 20, 64)','rgb(0, 51, 160)']);
  const ticker=await pages[0].locator('#persistent-ticker').elementHandle(),strip=pages[0].locator('#persistent-ticker-strip');
  const first=await strip.evaluate(e=>e.style.transform);await pages[0].waitForTimeout(700);const second=await strip.evaluate(e=>e.style.transform);assert.notEqual(first,second);
  if(process.env.PAIR_CORRECTION_SCREENSHOT){await pages[0].screenshot({path:process.env.PAIR_CORRECTION_SCREENSHOT+'-land.png'});await pages[1].screenshot({path:process.env.PAIR_CORRECTION_SCREENSHOT+'-portrait.png'})}
  const next=service.publish(make('CBB',cbb));await sync(next);assert.equal(await ticker.evaluate(e=>e.isConnected),true);
- assert.equal(await pages[1].locator('.tile').count(),10);const nodes=await pages[1].locator('.tile img').first().elementHandle();await sync(service.publish(make('CBB',cbb)));assert.equal(await nodes.evaluate(e=>e.isConnected),true);
+ assert.equal(await pages[1].locator('.tile').count(),10);const nodes=await pages[1].locator('.tile .portrait-picture').first().elementHandle();await sync(service.publish(make('CBB',cbb)));assert.equal(await nodes.evaluate(e=>e.isConnected),true);
  const before=await strip.evaluate(e=>e.style.transform);await pages[0].waitForTimeout(500);assert.notEqual(before,await strip.evaluate(e=>e.style.transform));
  assert.equal(errors.length,0,errors.join('\n'));
  console.log('PASS: two physical-resolution viewports with inflated inner size, 12 real CFB headshots, exact chart primary colors, persistent moving ticker and CFB→CBB release within tolerance despite delayed stream and skewed clocks.');

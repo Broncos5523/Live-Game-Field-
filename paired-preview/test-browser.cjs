@@ -28,7 +28,7 @@ const src=p=>snapshot({sport:'CBB',summary:JSON.parse(fs.readFileSync(path.join(
   }
   await check('pregame','401921891',service.current.seq);
   const live=service.publish(src('live'));await check('live','401918097',live.seq);
-  assert.equal(await pages[1].locator('.tile').count(),10);const node=await pages[1].locator('.tile img').first().elementHandle();
+  assert.equal(await pages[1].locator('.tile').count(),10);const node=await pages[1].locator('.tile .portrait-picture').first().elementHandle();
   const next=service.publish(src('live'));await check('live','401918097',next.seq);assert.equal(await node.evaluate(el=>el.isConnected),true);
   await pages[1].reload({waitUntil:'domcontentloaded'});await check('live','401918097',next.seq);
   const final=service.publish(src('post'));await check('postgame','401925736',final.seq);

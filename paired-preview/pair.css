@@ -32,3 +32,12 @@ body[data-role=landscape] #stage{width:1600px;height:900px}body[data-role=portra
 
 /* Explicit portrait headshot sizing is adjusted after flex layout. */
 .tile>img{height:225px;max-height:none;object-fit:contain;object-position:center bottom}.lineups.football .tile>img{height:178px}.lineups.recaps .tile>img{height:170px}
+
+/* Use CSS-painted ordinary boxes instead of img layers on rotated Android TVs. */
+.portrait-picture{background-repeat:no-repeat;background-size:contain;background-position:center;flex:none}
+.pside .portrait-picture{width:84px;height:84px}.theader .portrait-picture{width:47px;height:47px}
+.tile>.portrait-picture{width:173px;height:225px;max-height:none;align-self:flex-end;background-position:center bottom}
+.lineups.football .tile>.portrait-picture{height:178px}.lineups.recaps .tile>.portrait-picture{width:170px;height:170px}
+.hplayer>.portrait-picture{width:43%;height:170px;align-self:flex-end;background-position:center bottom}
+.matchside .portrait-picture.water{width:340px;height:340px}.matchside .portrait-picture.photo{height:400px;background-position:center top;filter:none}
+.pview .tstats b,.pview .tsplit b,.pview .pstats b,.pview .hs b{color:#fff}

@@ -1,13 +1,33 @@
 (() => {
 'use strict';
-const stage=document.querySelector('#stage'),viewport=document.querySelector('#viewport'),notice=document.querySelector('#notice'),role=document.body.dataset.role,REVISION='tv-corrections-v3',sessionId=Math.random().toString(36).slice(2)+Date.now().toString(36);
+const stage=document.querySelector('#stage'),viewport=document.querySelector('#viewport'),notice=document.querySelector('#notice'),role=document.body.dataset.role,REVISION='tv-corrections-v4',sessionId=Math.random().toString(36).slice(2)+Date.now().toString(36);
 const sportName={NFL:'NFL FOOTBALL',NBA:'NBA BASKETBALL',NHL:'NHL HOCKEY',MLB:'MLB BASEBALL',WNBA:'WNBA BASKETBALL',CFB:'NCAA FOOTBALL',CBB:'NCAA MEN’S BASKETBALL'};
 const esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const text=v=>esc(v===null||v===undefined||v===''?'—':v);
 const safeColor=(v,fallback)=>/^#[0-9a-f]{6}$/i.test(v||'')?v:fallback;
 const remoteImage=v=>/^https:\/\/(a\.espncdn\.com|assets\.nhle\.com|img\.mlbstatic\.com)\//i.test(v||'');
 const pictureUrl=v=>remoteImage(v)?'/api/picture?url='+encodeURIComponent(v):v;
-const pic=(v,cls='',key='')=>v?'<img '+(key?'data-key="'+esc(key)+'" ':'')+'class="'+cls+'" src="'+esc(pictureUrl(v))+'" data-original="'+esc(v)+'" alt="" decoding="async">':'<div class="placeholder">—</div>';
+const pic=(v,cls='',key='')=>v?(role==='portrait'?'<div '+(key?'data-key="'+esc(key)+'" ':'')+'class="portrait-picture '+cls+'" data-original="'+esc(v)+'" aria-hidden="true"></div>':'<img '+(key?'data-key="'+esc(key)+'" ':'')+'class="'+cls+'" src="'+esc(pictureUrl(v))+'" data-original="'+esc(v)+'" alt="" decoding="async">'):'<div class="placeholder">—</div>';
+// Android TV WebViews on a physically rotated display sometimes clip
+// replaced-element image layers. Paint verified pictures as CSS backgrounds
+// on ordinary divs, rather than rotating individual img compositor layers.
+const bgState=new WeakMap();
+function paintPortraitPictures(){
+ if(role!=='portrait')return;
+ for(const el of stage.querySelectorAll('.portrait-picture')){
+  const origin=el.dataset.original;if(!origin)continue;
+  const old=bgState.get(el);if(old?.origin===origin)continue;
+  const record={origin,state:'loading'};bgState.set(el,record);el.removeAttribute('data-photo-ready');el.style.backgroundImage='none';
+  function load(url,fallback,tryAgain){
+   const loader=new Image();
+   loader.onload=()=>{if(!el.isConnected||bgState.get(el)!==record)return;record.state='loaded';el.style.backgroundImage='url('+JSON.stringify(url)+')';el.dataset.photoReady='true';queueReceipt()};
+   loader.onerror=()=>{if(!el.isConnected||bgState.get(el)!==record)return;if(!fallback&&remoteImage(origin)){load(origin,true,tryAgain);return}record.state='missing';el.dataset.photoReady='false';queueReceipt();if(tryAgain)setTimeout(()=>{if(el.isConnected&&bgState.get(el)===record&&record.state==='missing'){record.state='loading';load(pictureUrl(origin),false,false)}},30000)};
+   loader.src=url;
+  }
+  load(pictureUrl(origin),false,true)
+ }
+}
+
 const errors=new WeakMap();
 document.addEventListener('load',e=>{if(e.target.tagName==='IMG'){e.target.style.visibility='';errors.delete(e.target);queueReceipt()}},true);
 document.addEventListener('error',e=>{const img=e.target;if(img.tagName!=='IMG')return;const origin=img.dataset.original;if(!origin)return;const count=errors.get(img)||0;errors.set(img,count+1);if(remoteImage(origin)&&count===0){img.src=origin;return;}img.style.visibility='hidden';if(remoteImage(origin)&&count===1)setTimeout(()=>{if(img.isConnected&&img.dataset.original===origin&&errors.get(img)===2){errors.set(img,0);img.style.visibility='';img.src=pictureUrl(origin)+'&retry='+Date.now()}},30000)},true);
@@ -60,14 +80,14 @@ function portrait(s){const hockey=s.sport==='NHL'&&s.phase==='live',football=['N
 // Stable patch: preserve nodes/images with unchanged player IDs and attributes.
 // Moving a keyed card across slots keeps its mounted headshot; stats update text.
 function patch(old,next){if(old?.id==='persistent-ticker'&&next?.id==='persistent-ticker')return;if(!old||old.nodeType!==next.nodeType||old.nodeName!==next.nodeName){if(old)old.replaceWith(next.cloneNode(true));return;}if(old.nodeType===3){if(old.nodeValue!==next.nodeValue)old.nodeValue=next.nodeValue;return;}
- const sameImage=old.tagName==='IMG'&&old.dataset.original===next.dataset.original; if(old.tagName==='IMG'&&!sameImage){errors.delete(old);old.style.visibility='';}
- for(const a of [...old.attributes])if(!next.hasAttribute(a.name)&&!(old.tagName==='IMG'&&a.name==='style'))old.removeAttribute(a.name);for(const a of [...next.attributes])if(!(sameImage&&a.name==='src')&&old.getAttribute(a.name)!==a.value)old.setAttribute(a.name,a.value);
+ const oldPic=old.tagName==='IMG'||old.classList?.contains('portrait-picture'),sameImage=oldPic&&old.dataset.original===next.dataset.original; if(oldPic&&!sameImage){errors.delete(old);bgState.delete(old);old.style.visibility='';old.style.backgroundImage='none';old.removeAttribute('data-photo-ready');}
+ for(const a of [...old.attributes])if(!next.hasAttribute(a.name)&&!(sameImage&&['style','data-photo-ready'].includes(a.name)))old.removeAttribute(a.name);for(const a of [...next.attributes])if(!(sameImage&&a.name==='src')&&old.getAttribute(a.name)!==a.value)old.setAttribute(a.name,a.value);
  const desired=[...next.childNodes];for(let i=0;i<desired.length;i++){const n=desired[i],k=n.nodeType===1?n.getAttribute('data-key'):null;let node=old.childNodes[i];if(k){const match=[...old.childNodes].find(x=>x.nodeType===1&&x.getAttribute('data-key')===k&&x.nodeName===n.nodeName);if(match&&match!==node){old.insertBefore(match,node||null);node=match;}else if(!match&&node?.nodeType===1&&node.getAttribute('data-key')!==k){old.insertBefore(n.cloneNode(true),node);continue;}}
  if(!node){old.appendChild(n.cloneNode(true));continue;}patch(node,n);}
  while(old.childNodes.length>desired.length)old.lastChild.remove();
 }
 let latest=null,lastReceived=0,stream=null,streamHealthy=false,pendingSnapshot=null,releaseTimer=null,serverOffset=null,clockBusy=false,pollBusy=false,paintedAt=null;
-function receive(s){if(!s||s.schema!==1||!s.eventId||!Array.isArray(s.team)||s.team.length!==2||!s.views)return;if(latest&&latest.epoch===s.epoch&&s.seq<=latest.seq)return;latest=s;lastReceived=Date.now();const template=document.createElement('template');template.innerHTML=role==='portrait'?portrait(s):landscape(s);const next=template.content.firstElementChild;if(!stage.firstElementChild||stage.firstElementChild.getAttribute('data-key')!==next.getAttribute('data-key'))stage.replaceChildren(next);else patch(stage.firstElementChild,next);paintedAt=serverOffset===null?Date.now():performance.now()+serverOffset;stage.dataset.eventId=s.eventId;stage.dataset.seq=s.seq;stage.dataset.phase=s.phase;document.documentElement.dataset.sport=s.sport;if(role==='landscape')updateTicker(s);else requestAnimationFrame(sizeTiles);showStatus();queueReceipt()}
+function receive(s){if(!s||s.schema!==1||!s.eventId||!Array.isArray(s.team)||s.team.length!==2||!s.views)return;if(latest&&latest.epoch===s.epoch&&s.seq<=latest.seq)return;latest=s;lastReceived=Date.now();const template=document.createElement('template');template.innerHTML=role==='portrait'?portrait(s):landscape(s);const next=template.content.firstElementChild;if(!stage.firstElementChild||stage.firstElementChild.getAttribute('data-key')!==next.getAttribute('data-key'))stage.replaceChildren(next);else patch(stage.firstElementChild,next);paintedAt=serverOffset===null?Date.now():performance.now()+serverOffset;stage.dataset.eventId=s.eventId;stage.dataset.seq=s.seq;stage.dataset.phase=s.phase;document.documentElement.dataset.sport=s.sport;if(role==='landscape')updateTicker(s);else{paintPortraitPictures();requestAnimationFrame(sizeTiles);}showStatus();queueReceipt()}
 function showStatus(){if(!latest)return;const max=latest.phase==='live'?40000:120000;const serverNow=serverOffset===null?Date.now():performance.now()+serverOffset;const stale=serverNow-latest.observedAt>max||Date.now()-lastReceived>max;if(stale){notice.hidden=false;notice.textContent='FEED DELAYED · HOLDING LAST VERIFIED SNAPSHOT'}else notice.hidden=true}
 function schedule(){
  if(!pendingSnapshot)return;
@@ -104,14 +124,14 @@ function connect(){calibrate();connectStream();setInterval(()=>{if(!document.hid
 }
 let reportTimer=null;function queueReceipt(){clearTimeout(reportTimer);reportTimer=setTimeout(reportReceipt,700)}
 function reportReceipt(){
- if(!latest)return;const b=stage.getBoundingClientRect(),images=[...stage.querySelectorAll(role==='portrait'?'.tile>img,.hplayer>img,.matchside>img.photo':'.lead>img,.evbody>img')];const round=n=>Math.round(n||0);
- const receipt={session:sessionId,role,revision:REVISION,eventId:latest.eventId,seq:latest.seq,visible:!document.hidden,paintedAt:round(paintedAt),releaseAt:round(latest.releaseAt),viewport:[round(viewport.clientWidth),round(viewport.clientHeight)],stage:[round(b.x),round(b.y),round(b.width),round(b.height)],headshots:[images.filter(i=>i.complete&&i.naturalWidth>0&&getComputedStyle(i).visibility!=='hidden').length,images.length]};
+ if(!latest)return;const b=stage.getBoundingClientRect(),images=[...stage.querySelectorAll(role==='portrait'?'.tile>.portrait-picture,.hplayer>.portrait-picture,.matchside>.portrait-picture.photo':'.lead>img,.evbody>img')];const round=n=>Math.round(n||0);
+ const receipt={session:sessionId,role,revision:REVISION,eventId:latest.eventId,seq:latest.seq,visible:!document.hidden,paintedAt:round(paintedAt),releaseAt:round(latest.releaseAt),viewport:[round(viewport.clientWidth),round(viewport.clientHeight)],stage:[round(b.x),round(b.y),round(b.width),round(b.height)],headshots:[images.filter(i=>role==='portrait'?i.dataset.photoReady==='true':i.complete&&i.naturalWidth>0&&getComputedStyle(i).visibility!=='hidden').length,images.length]};
  fetch('/api/receipt?data='+encodeURIComponent(JSON.stringify(receipt)),{cache:'no-store',keepalive:true}).catch(()=>{});
 }
 // Older Android WebViews can resolve percentage height against the explicit
 // zero-height flex basis rather than the final tile height. Use native pixel
 // heights measured from the laid-out card, never the scaled/rotated rectangle.
-function sizeTiles(){if(role!=='portrait')return;for(const tile of stage.querySelectorAll('.tile')){const img=[...tile.children].find(x=>x.tagName==='IMG');if(!img)continue;const height=Math.max(1,tile.clientHeight-2)+'px';if(img.style.height!==height)img.style.height=height;}}
+function sizeTiles(){if(role!=='portrait')return;for(const tile of stage.querySelectorAll('.tile,.hplayer')){const img=[...tile.children].find(x=>x.classList.contains('portrait-picture'));if(!img)continue;const height=Math.max(1,tile.clientHeight-2)+'px';if(img.style.height!==height)img.style.height=height;}}
 function fit(){
  const root=document.documentElement,visual=window.visualViewport,dimension=(...values)=>Math.min(...values.filter(n=>Number.isFinite(n)&&n>0));
  const w=dimension(root.clientWidth,visual?.width,innerWidth),h=dimension(root.clientHeight,visual?.height,innerHeight);if(!Number.isFinite(w)||!Number.isFinite(h))return;
